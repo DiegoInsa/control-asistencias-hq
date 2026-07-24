@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HQ Clan Arma 3 - Sistema de Asistencia & ORBAT</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="container">
+  <!-- CABECERA PRINCIPAL -->
+  <header>
+    <div class="header-brand">
+      <svg class="header-logo" viewBox="0 0 24 24">
+        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v4h-2zm0 6h2v5h-2z"/>
+      </svg>
+      <div>
+        <h1 id="page-title-display">Arma 3 - Control de Clan</h1>
+        <div class="subtitle" id="page-subtitle-display">SISTEMA DE ASISTENCIA Y LEGAJO OPERATIVO</div>
+      </div>
+    </div>
+
+    <div class="flex-row">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="Utils.exportBackup()" title="Descargar datos en archivo JSON">💾 Exportar</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('import-file-input').click()" title="Cargar backup desde JSON">📂 Importar</button>
+      <input type="file" id="import-file-input" style="display: none;" accept=".json" onchange="Utils.importBackup(event)">
+      
+      <button type="button" class="menu-toggle-btn" onclick="Utils.toggleSidebar()">
+        ☰ MENÚ HQ
+      </button>
+    </div>
+  </header>
+
+  <!-- MENÚ LATERAL DRAWER -->
+  <div class="sidebar-overlay" id="sidebar-overlay" onclick="Utils.closeSidebar()"></div>
+  <div class="sidebar-drawer" id="sidebar-drawer">
+    <div class="sidebar-title">Módulos HQ</div>
+    <button type="button" class="nav-btn active" id="nav-btn-attendance" onclick="Utils.switchView('attendance')">📋 Asistencia & Legajo</button>
+    <button type="button" class="nav-btn" id="nav-btn-orbat" onclick="Utils.switchView('orbat')">⚔️ ORBAT de Misión</button>
+  </div>
+
+  <!-- VISTA 1: ASISTENCIA Y LEGAJO -->
+  <div id="view-attendance" class="view-page active-page">
+    <div class="grid">
+      
+      <!-- [01] LEGAJO GENERAL -->
+      <div class="card">
+        <h2>
+          <div><span class="section-num">[01]</span> Legajo General</div>
+        </h2>
+        <div class="form-group flex-row">
+          <input type="text" id="member-name-input" placeholder="Tag / Nombre del recluta" onkeypress="if(event.key === 'Enter') RosterModule.addGlobalMember()">
+          <button type="button" class="btn btn-primary" onclick="RosterModule.addGlobalMember()">Añadir</button>
+        </div>
+
+        <div class="form-group">
+          <input type="text" id="search-roster-input" placeholder="🔍 Buscar miembro en legajo..." oninput="RosterModule.renderGlobalRoster()">
+        </div>
+
+        <div class="form-group flex-row toggle-inactive-row">
+          <label class="toggle-inactive-label" title="Mostrar miembros inactivos en el legajo">
+            <input type="checkbox" id="toggle-inactive-members" onchange="RosterModule.toggleInactiveFilter()" aria-label="Mostrar inactivos">
+            Mostrar inactivos
+          </label>
+          <span id="inactive-count-badge" class="inactive-count-badge" aria-live="polite"></span>
+        </div>
+        <div class="helper-line action-flash" id="roster-action-message" role="status" aria-live="polite"></div>
+
+        <ul class="item-list" id="global-roster-list"></ul>
+      </div>
+
+      <!-- [02] ASISTENCIA POR MISIÓN -->
+      <div class="card">
+        <h2>
+          <div><span class="section-num">[02]</span> Asistencia por Misión</div>
+          <div class="live-counter" id="live-counter">
+            P: <span class="pres" id="cnt-pres">0</span> | A: <span class="aus" id="cnt-aus">0</span> | J: <span class="jus" id="cnt-jus">0</span>
+          </div>
+        </h2>
+        
+        <div class="form-group">
+          <input type="date" id="mission-date" onchange="AttendanceModule.handleDateChange()">
+          <span class="status-line" id="attendance-status-line" style="display:none;">⚠️ Cambios sin guardar. Presiona REGISTRAR MISIÓN para conservarlos.</span>
+        </div>
+
+        <div class="form-group">
+          <input type="text" id="search-attendance-input" placeholder="🔍 Filtrar lista de asistencia..." oninput="AttendanceModule.loadAttendanceForSelectedDate()">
+        </div>
+
+        <div class="form-group" style="flex-grow: 1; display: flex; flex-direction: column;">
+          <ul class="item-list" id="date-attendance-list" style="height: 140px;"></ul>
+        </div>
+
+        <div class="form-group" style="margin-top: 6px;">
+          <textarea id="mission-notes" placeholder="Observaciones de la Misión (Opcional)..." oninput="Utils.autoExpandTextarea(this); AttendanceModule.markAttendanceDirty()"></textarea>
+        </div>
+
+        <div class="flex-row">
+          <button type="button" id="btn-save-mission" class="btn btn-primary" style="flex: 2;" onclick="AttendanceModule.saveMissionData()">
+            REGISTRAR MISIÓN
+          </button>
+          <button type="button" id="btn-clear-mission" class="btn btn-danger" style="flex: 1;" onclick="AttendanceModule.clearDateRecord()" title="Borrar todo el registro de asistencia guardado para esta fecha">
+            🗑️ Borrar
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- [03] HOJA DE SERVICIO / HISTORIAL -->
+    <div class="card full-width">
+      <h2><div><span class="section-num">[03]</span> Hoja de Servicio / Historial Individual</div></h2>
+      
+      <div class="filter-grid">
+        <div>
+          <label for="history-member-select">Operativo</label>
+          <select id="history-member-select" onchange="HistoryModule.showMemberHistory()">
+            <option value="">-- Seleccionar --</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="history-status-filter">Estado</label>
+          <select id="history-status-filter" onchange="HistoryModule.showMemberHistory()">
+            <option value="ALL">Todos los Estados</option>
+            <option value="Presente">Solo Presentes</option>
+            <option value="Ausente">Solo Ausentes</option>
+            <option value="Justificado">Solo Justificados</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="history-date-from">Desde</label>
+          <input type="date" id="history-date-from" onchange="HistoryModule.showMemberHistory()">
+        </div>
+
+        <div>
+          <label for="history-date-to">Hasta</label>
+          <input type="date" id="history-date-to" onchange="HistoryModule.showMemberHistory()">
+        </div>
+      </div>
+
+      <div id="history-member-status" class="history-status-line" role="status" aria-live="polite">
+        Estado actual: selecciona un miembro para ver su historial.
+      </div>
+      <div class="stats-bar" id="member-stats-bar" style="display: none;">
+        <div class="stat-box">
+          <div class="val" id="stat-rate">0%</div>
+          <div class="lbl">Efectividad</div>
+        </div>
+        <div class="stat-box">
+          <div class="val" id="stat-total">0</div>
+          <div class="lbl">Misiones</div>
+        </div>
+        <div class="stat-box">
+          <div class="val" id="stat-pres" style="color:var(--accent-bright);">0</div>
+          <div class="lbl">Presentes</div>
+        </div>
+        <div class="stat-box">
+          <div class="val" id="stat-aus" style="color:var(--danger-bright);">0</div>
+          <div class="lbl">Ausentes</div>
+        </div>
+        <div class="stat-box">
+          <div class="val" id="stat-jus" style="color:var(--warning-bright);">0</div>
+          <div class="lbl">Justificados</div>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; margin-bottom: 8px;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="HistoryModule.resetHistoryFilters()">Limpiar Filtros</button>
+      </div>
+
+      <ul class="item-list" id="member-history-list" style="height: 220px;"></ul>
+    </div>
+  </div>
+
+  <!-- VISTA 2: ORBAT DEL DÍA -->
+  <div id="view-orbat" class="view-page">
+    <div class="card" style="margin-bottom: 20px;">
+      <h2>
+        <div><span class="section-num">[04]</span> Configuración del ORBAT Operativo</div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="OrbatModule.openHistoryModal()">📜 Historial ORBAT</button>
+      </h2>
+      <div class="form-group flex-row" style="flex-wrap: wrap; gap: 16px;">
+        <div style="flex: 1; min-width: 200px;">
+          <label for="orbat-date">Fecha Operación:</label>
+          <input type="date" id="orbat-date" onchange="OrbatModule.onDateOrTypeChange()">
+        </div>
+        
+        <div style="flex: 1; min-width: 200px;">
+          <label for="orbat-type-select">Tipo de Operación:</label>
+          <select id="orbat-type-select" onchange="OrbatModule.onTypeChange()">
+            <option value="REGULAR">REGULAR (HQ Platoon / Squads)</option>
+            <option value="SPECIAL">SPECIAL (MSOS / MSOT)</option>
+          </select>
+        </div>
+      </div>
+      <span class="status-line" id="orbat-status-line"></span>
+    </div>
+
+    <div class="orbat-grid" id="orbat-grid">
+      
+      <!-- ================= HQ REGULAR ================= -->
+      <div class="card mode-regular-only">
+        <h2>HQ Platoon</h2>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Command Of</div>
+          <select class="orbat-select" id="orbat-hq-co"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Executive Of</div>
+          <select class="orbat-select" id="orbat-hq-xo"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Platoon Sgt</div>
+          <select class="orbat-select" id="orbat-hq-psgt"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Corpsman</div>
+          <select class="orbat-select" id="orbat-hq-corpsman"></select>
+        </div>
+      </div>
+
+      <!-- ================= 1ST SQUAD REGULAR ================= -->
+      <div class="card mode-regular-only">
+        <h2>1st Squad</h2>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">NCO 1</div>
+          <select class="orbat-select" id="orbat-s1-nco1"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">NCO 2</div>
+          <select class="orbat-select" id="orbat-s1-nco2"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">NCO 3</div>
+          <select class="orbat-select" id="orbat-s1-nco3"></select>
+        </div>
+
+        <div class="orbat-subgroup-title">Team 1</div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Team Leader</div>
+          <select class="orbat-select" id="orbat-s1-t1-tl"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-s1-t1-r1-val"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-s1-t1-r2-val"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-s1-t1-r3-val"></select>
+        </div>
+
+        <div class="orbat-subgroup-title">Team 2</div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Team Leader</div>
+          <select class="orbat-select" id="orbat-s1-t2-tl"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-s1-t2-r1-val"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-s1-t2-r2-val"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-s1-t2-r3-val"></select>
+        </div>
+
+        <div class="orbat-subgroup-title">Team 3 (TOW)</div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Team Leader</div>
+          <select class="orbat-select" id="orbat-s1-t3-tl"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Gunner</div>
+          <select class="orbat-select" id="orbat-s1-t3-r1-val"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-s1-t3-r2-val"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-s1-t3-r3-val"></select>
+        </div>
+      </div>
+
+      <!-- ================= 2ND SQUAD REGULAR ================= -->
+      <div class="card mode-regular-only">
+        <h2>2nd Squad</h2>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">NCO 1</div>
+          <select class="orbat-select" id="orbat-s2-nco1"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">NCO 2</div>
+          <select class="orbat-select" id="orbat-s2-nco2"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">NCO 3</div>
+          <select class="orbat-select" id="orbat-s2-nco3"></select>
+        </div>
+
+        <div class="orbat-subgroup-title">Team 1</div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Team Leader</div>
+          <select class="orbat-select" id="orbat-s2-t1-tl"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-s2-t1-r1-val"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-s2-t1-r2-val"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-s2-t1-r3-val"></select>
+        </div>
+
+        <div class="orbat-subgroup-title">Team 2</div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Team Leader</div>
+          <select class="orbat-select" id="orbat-s2-t2-tl"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-s2-t2-r1-val"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-s2-t2-r2-val"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-s2-t2-r3-val"></select>
+        </div>
+
+        <div class="orbat-subgroup-title">Team 3 (TOW)</div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Team Leader</div>
+          <select class="orbat-select" id="orbat-s2-t3-tl"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Gunner</div>
+          <select class="orbat-select" id="orbat-s2-t3-r1-val"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-s2-t3-r2-val"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-s2-t3-r3-val"></select>
+        </div>
+      </div>
+
+      <!-- ================= MSOS SPECIAL ================= -->
+      <div class="card mode-special-only">
+        <h2>MSOS</h2>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Command Of</div>
+          <select class="orbat-select" id="orbat-msos-co"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Executive Of</div>
+          <select class="orbat-select" id="orbat-msos-xo"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Platoon Sgt</div>
+          <select class="orbat-select" id="orbat-msos-psgt"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Corpsman</div>
+          <select class="orbat-select" id="orbat-msos-corpsman"></select>
+        </div>
+      </div>
+
+      <!-- ================= MSOT 1 SPECIAL ================= -->
+      <div class="card mode-special-only">
+        <h2>MSOT 1</h2>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Squad Leader</div>
+          <select class="orbat-select" id="orbat-msot1-sql"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Team Chief</div>
+          <select class="orbat-select" id="orbat-msot1-tc"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Operations SNCO</div>
+          <select class="orbat-select" id="orbat-msot1-opsnco"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Special Coms Marine</div>
+          <select class="orbat-select" id="orbat-msot1-coms"></select>
+        </div>
+
+        <div class="orbat-subgroup-title">Element 1</div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Team Leader</div>
+          <select class="orbat-select" id="orbat-msot1-e1-tl"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-msot1-e1-r1"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-msot1-e1-r2"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-msot1-e1-r3"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-msot1-e1-r4"></select>
+        </div>
+
+        <div class="orbat-subgroup-title">Element 2</div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Team Leader</div>
+          <select class="orbat-select" id="orbat-msot1-e2-tl"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-msot1-e2-r1"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-msot1-e2-r2"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-msot1-e2-r3"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-msot1-e2-r4"></select>
+        </div>
+      </div>
+
+      <!-- ================= MSOT 2 SPECIAL ================= -->
+      <div class="card mode-special-only">
+        <h2>MSOT 2</h2>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Squad Leader</div>
+          <select class="orbat-select" id="orbat-msot2-sql"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Team Chief</div>
+          <select class="orbat-select" id="orbat-msot2-tc"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Operations SNCO</div>
+          <select class="orbat-select" id="orbat-msot2-opsnco"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Special Coms Marine</div>
+          <select class="orbat-select" id="orbat-msot2-coms"></select>
+        </div>
+
+        <div class="orbat-subgroup-title">Element 1</div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Team Leader</div>
+          <select class="orbat-select" id="orbat-msot2-e1-tl"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-msot2-e1-r1"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-msot2-e1-r2"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-msot2-e1-r3"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-msot2-e1-r4"></select>
+        </div>
+
+        <div class="orbat-subgroup-title">Element 2</div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Team Leader</div>
+          <select class="orbat-select" id="orbat-msot2-e2-tl"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-msot2-e2-r1"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-msot2-e2-r2"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-msot2-e2-r3"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-msot2-e2-r4"></select>
+        </div>
+      </div>
+
+      <!-- ================= WEAPONS SQUAD (AMBOS MODOS) ================= -->
+      <div class="card">
+        <h2>Weapons Squad</h2>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">NCO</div>
+          <select class="orbat-select" id="orbat-ws-nco1"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">NCO</div>
+          <select class="orbat-select" id="orbat-ws-nco2"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">NCO</div>
+          <select class="orbat-select" id="orbat-ws-nco3"></select>
+        </div>
+
+        <div class="orbat-subgroup-title">MG Team</div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Team Leader</div>
+          <select class="orbat-select" id="orbat-mg-tl"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">MG</div>
+          <select class="orbat-select" id="orbat-mg-mg1"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">MG</div>
+          <select class="orbat-select" id="orbat-mg-mg2"></select>
+        </div>
+
+        <div class="orbat-subgroup-title">Sentry AT</div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Sentry Leader</div>
+          <select class="orbat-select" id="orbat-at-tl"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">AT</div>
+          <select class="orbat-select" id="orbat-at-spec1"></select>
+        </div>
+
+        <div class="orbat-subgroup-title">Field Art Sentry</div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Team Leader</div>
+          <select class="orbat-select" id="orbat-art-tl"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Mortar man</div>
+          <select class="orbat-select" id="orbat-art-g1"></select>
+        </div>
+      </div>
+
+      <!-- ================= RECON TEAM / SENTRY (AMBOS MODOS) ================= -->
+      <div class="card">
+        <h2>Recon Team / Sentry</h2>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Team Leader</div>
+          <select class="orbat-select" id="orbat-rec-tl"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">TAP</div>
+          <select class="orbat-select" id="orbat-rec-tap"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Observer</div>
+          <select class="orbat-select" id="orbat-rec-obs"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Rifleman</div>
+          <select class="orbat-select" id="orbat-rec-r1-val"></select>
+        </div>
+      </div>
+
+      <!-- ================= ARMORED / MECHANIZED (AMBOS MODOS) ================= -->
+      <div class="card">
+        <h2>Armored/Mechanized</h2>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Team Leader</div>
+          <select class="orbat-select" id="orbat-arm-tl"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Crewman</div>
+          <select class="orbat-select" id="orbat-arm-c1"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Crewman</div>
+          <select class="orbat-select" id="orbat-arm-c2"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Crewman</div>
+          <select class="orbat-select" id="orbat-arm-c3"></select>
+        </div>
+      </div>
+
+      <!-- ================= CAS / TRANS (AMBOS MODOS) ================= -->
+      <div class="card">
+        <h2>Cas/Trans</h2>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Team Leader</div>
+          <select class="orbat-select" id="orbat-cas-tl"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Crewman</div>
+          <select class="orbat-select" id="orbat-cas-c1"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Crewman</div>
+          <select class="orbat-select" id="orbat-cas-c2"></select>
+        </div>
+        <div class="orbat-role-row">
+          <div class="orbat-role-label">Crewman</div>
+          <select class="orbat-select" id="orbat-cas-c3"></select>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="card full-width" style="text-align: center; align-items: center;">
+      <div class="flex-row" style="justify-content: center; flex-wrap: wrap; width: 100%; max-width: 500px; margin: 0 auto;">
+        <button type="button" id="btn-orbat-save" class="btn btn-primary" style="flex: 2; font-size: 1.1rem; padding: 14px 28px;" onclick="OrbatModule.copyToDiscord()">
+          💾 GUARDAR Y COPIAR ORBAT
+        </button>
+        <button type="button" id="btn-orbat-clear" class="btn btn-danger" style="flex: 1; font-size: 1.1rem; padding: 14px 28px;" onclick="OrbatModule.clearAllRoles()">
+          🗑️ LIMPIAR
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- MODAL HISTORIAL DE ORBAT -->
+<div class="modal-overlay" id="orbat-history-modal">
+  <div class="modal-card">
+    <div class="modal-header" style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+      <div style="display:flex; flex-direction:column; align-items:flex-start; gap:4px;">
+        <h3>📜 Historial de ORBATs Guardados</h3>
+        <span class="status-line" id="orbat-history-count"></span>
+      </div>
+      <button type="button" class="btn btn-danger btn-sm" onclick="OrbatModule.closeHistoryModal()">✕</button>
+    </div>
+    <ul class="item-list" id="orbat-history-list" style="height: 300px;"></ul>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     LOGICA JAVASCRIPT MODULAR
+     ========================================================================== -->
+<script src="app.js"></script>
+
+</body>
+</html>
